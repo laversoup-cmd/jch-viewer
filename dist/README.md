@@ -8,8 +8,10 @@
 
 | 平台 | 文件 | 说明 |
 |---|---|---|
-| Windows x64 | `JCH查看器_v1.7_win64.zip` | 解压即用，无需安装、无需运行库 |
-| macOS | `JCH查看器_v1.7_mac.zip` | 解压得 `.app`，直接双击；首次打开若被 Gatekeeper 拦，右键 → 打开 |
+| Windows x64 | `JCH-Viewer_v1.7_win64.zip` | 解压即用，无需安装、无需运行库 |
+| macOS | `JCH-Viewer_v1.7_mac.zip` | 解压得 `.app`，直接双击；首次打开若被 Gatekeeper 拦，右键 → 打开 |
+
+> 文件名统一用 ASCII，别用中文。GitHub 上传附件时会把非 ASCII 字符替换成 `._`，`JCH查看器_v1.7_mac.zip` 会变成 `JCH._mac.zip`。
 
 ## 为什么二进制不进本目录
 
