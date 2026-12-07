@@ -1,0 +1,7 @@
+[package]
+name = "jch"
+version.workspace = true
+edition.workspace = true
+description = "Reader for JCH (JC Com. File Format) print-separation files"
+
+[dependencies]

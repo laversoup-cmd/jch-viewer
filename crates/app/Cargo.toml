@@ -1,0 +1,18 @@
+[package]
+name = "ex9000-app"
+version.workspace = true
+edition.workspace = true
+description = "印花分色工作站（Rust 64 位重写）"
+
+[[bin]]
+name = "ex9000"
+path = "src/main.rs"
+
+[dependencies]
+jch = { path = "../jch" }
+print = { path = "../print" }
+egui = "0.32"
+# 用来在装字体之前先验证字体能否解析（.ttc 要指定 face 索引），避免把坏字体塞给 egui 后整屏方块
+ab_glyph = "0.2"
+# 用 glow(OpenGL) 后端：不引 windows crate，避免 GNU 工具链缺 dlltool/as 的问题
+eframe = { version = "0.32", default-features = false, features = ["glow", "default_fonts"] }

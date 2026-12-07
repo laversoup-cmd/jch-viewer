@@ -1,0 +1,8 @@
+[package]
+name = "jchdump"
+version.workspace = true
+edition.workspace = true
+description = "JCH 解码验证工具：打印结构并导出通道预览"
+
+[dependencies]
+jch = { path = "../jch" }

@@ -1,0 +1,22 @@
+[package]
+name = "print"
+version.workspace = true
+edition.workspace = true
+description = "彩稿打印单：一份排版代码，GDI（Windows）/ PDF（通用）/ CUPS（macOS）三个后端"
+
+[dependencies]
+jch = { path = "../jch" }
+# 把文字转成矢量轮廓写进 PDF：不依赖系统字体，三端输出完全一致
+ab_glyph = "0.2"
+# PDF 里图片用 FlateDecode 压缩（纯 Rust，不引 C 库）
+miniz_oxide = "0.8"
+
+# macOS：PDFKit 载入 PDF + NSPrintOperation 弹系统打印面板（1:1 不缩放，点一下直接出纸）
+# 只在这三个框架上取类型化绑定；PDFDocument 走少量消息发送（objc2 没有 PDFKit crate）
+[target.'cfg(target_os = "macos")'.dependencies]
+objc2 = "0.6"
+objc2-foundation = "0.3"
+objc2-app-kit = "0.3"
+# PDFKit（PDFDocument）的类型化绑定：这样 scalingMode 等参数由编译器校验，
+# 不靠裸消息发送猜 selector
+objc2-pdf-kit = "0.3"

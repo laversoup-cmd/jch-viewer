@@ -1,0 +1,36 @@
+JCH 查看器 · Mac 适配改动清单
+================================
+基线：JCH查看器_Mac验证包_20261207.zip（原样解压，Cargo.lock 未改动）
+
+本次只改了 3 个文件，全部是 mac 相关分支；Windows 的 GDI 路径逻辑未动。
+
+1. crates/app/src/main.rs
+   - install_fonts()            字体候选链补 macOS 系统字体（PingFang / STHeiti / Hiragino Sans GB / Songti / Arial Unicode）
+   - pick_cjk_face()            新增：.ttc 逐 face 试解析 + 校验 glyph_id('中') != 0
+   - SheetPainter 等            新增：egui 版 Canvas 后端，用于窗口内打印单预览（cfg(not(windows))）
+   - ensure_sheet_prev()        新增：按签名缓存预览用花型纹理
+   - draw_sheet_preview()       新增：把 draw_sheet 画到 egui 画笔
+   - print_sheet_now()          改为调用异步打印，加 print_busy 防重入
+   - install_panic_log()        新增：panic 写 ~/Library/Logs/JCH查看器-panic.log
+   - update()                   新增：取走异步打印回执
+
+2. crates/print/src/macos.rs
+   - print_pdf()                取消语义修正：用户取消不再回退 lp 出纸
+   - print_pdf_async()          新增：dispatch_async_f 把弹面板投到主队列（帧外弹）
+   - via_print_operation()      结尾分支区分「用户取消」与「静默直打失败」
+
+3. crates/print/src/lib.rs
+   - print_sheet_async()        新增：排好 PDF 后异步弹面板（macOS）
+
+新增文档
+   - 交付说明_Mac适配_给开发者.md   面向开发者的完整说明（问题 / 根因 / 修法 / 待确认）
+   - REPORT_MAC_VERIFY.md           验证过程记录
+
+未包含
+   - target/      编译中间产物（751 MB，重编即生成）
+   - dist-mac/    构建产物（.app / zip / verify_sheet.pdf，跑 build-mac.sh 即生成）
+
+复现
+   chmod +x build-mac.sh verify-mac.sh
+   ./verify-mac.sh        # 期望 PASS=16 FAIL=0  VERDICT: OK
+   ./build-mac.sh --zip

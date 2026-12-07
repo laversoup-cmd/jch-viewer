@@ -1,0 +1,58 @@
+在 macOS 上构建 JCH 查看器
+========================================
+
+这份是源码，不是现成的 .app。因为 .app 只能在 Mac 上编出来，
+Windows 上编不了（缺 Apple 的链接器和框架）。
+
+一、准备（只做一次）
+--------------------
+1. 装 Xcode 命令行工具（终端里跑，弹窗点「安装」）：
+       xcode-select --install
+
+2. 装 Rust：
+       curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh
+   国内网络慢的话，先设镜像再装：
+       export RUSTUP_DIST_SERVER=https://mirrors.tuna.tsinghua.edu.cn/rustup
+       export RUSTUP_UPDATE_ROOT=https://mirrors.tuna.tsinghua.edu.cn/rustup/rustup
+       curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- -y
+   装完关掉终端重开（让 PATH 生效）。
+
+二、构建
+--------
+       cd 这个目录
+       chmod +x build-mac.sh
+       ./build-mac.sh --zip
+
+第一次会下依赖，几分钟；之后增量编译十几秒。
+
+产物：
+       dist-mac/JCH查看器.app          ← 双击就能用
+       dist-mac/JCH查看器_mac.zip      ← 拷给别人的那份
+
+三、遇到的提示怎么办
+--------------------
+·「无法打开，因为无法验证开发者」
+  右键点 .app → 打开 → 再点「打开」。只需一次。
+
+·「已损坏，打不开」
+  在终端执行（把路径换成实际路径）：
+       xattr -dr com.apple.quarantine "/路径/JCH查看器.app"
+  原因是从网络/微信传过来的文件带了隔离标记，不是程序坏了。
+
+· 想给别的 Mac 用、又不想看到上面任何提示
+  需要 Apple 开发者账号（99 美元/年）做签名+公证，这是 Apple 的规定，
+  和程序本身无关。
+
+四、Mac 版和 Windows 版的区别
+-----------------------------
+· 打印走系统标准链路：点「打印…」弹 macOS 打印面板（选打印机、份数、纸型），
+  确认后直接出纸。1:1 不缩放，和 Windows 版出纸尺寸一致。
+· 打印窗口里没有整页缩略预览（避免给一张颜色可能偏的图）。
+  点「打印…」后，系统面板左侧那一页就是真实预览；也可以用
+  菜单 出片 → 导出打印单 PDF 先核对。
+· 字体用系统的苹方（PingFang），不需要把字体拷来拷去。
+· 其余功能（看花型、套色、取景框选 200×200mm、打印单内容）与 Windows 版相同。
+
+五、改了代码想重新编
+--------------------
+直接再跑 ./build-mac.sh 即可，它会覆盖 dist-mac 下的 .app。
