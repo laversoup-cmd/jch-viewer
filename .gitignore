@@ -31,6 +31,6 @@ desktop.ini
 *.swp
 *~
 
-# 发布产物（由 build 脚本生成，不入库）
-/dist/
+# 发布产物：dist/ 下的 exe 入库以便直接下载
+# 压缩包不入库（内含示例 JCH 为真实订单数据）
 *.zip
