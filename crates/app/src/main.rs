@@ -423,6 +423,8 @@ struct App {
     pm_light: String,
     pm_craft: String,
     pm_head: String,
+    /// 份数（抬头下面那一栏）。
+    pm_copies: String,
     /// 每套色的色号（按配色行顺序），印在「配色 N：」后面。
     pm_codes: Vec<String>,
     /// 打印单缩略预览（签名, 纹理）：设置一变就重画。仅 Windows 用 GDI 位图预览。
@@ -526,6 +528,7 @@ impl App {
             pm_light: String::new(),
             pm_craft: String::new(),
             pm_head: String::new(),
+            pm_copies: String::new(),
             pm_codes: Vec::new(),
             #[cfg(windows)]
             print_prev: None,
@@ -607,6 +610,7 @@ impl App {
                 self.pm_light.clear();
                 self.pm_craft.clear();
                 self.pm_head.clear();
+                self.pm_copies.clear();
                 self.print_paper = 1;
                 self.print_pw_mm = 210.0;
                 self.print_ph_mm = 297.0;
@@ -645,6 +649,7 @@ impl App {
         self.pm_light = m.light;
         self.pm_craft = m.craft;
         self.pm_head = m.head;
+        self.pm_copies = m.copies;
         let mut codes = vec![String::new(); nch.max(1)];
         for (dst, src) in codes.iter_mut().zip(m.codes) {
             *dst = src;
@@ -693,6 +698,7 @@ impl App {
             light: self.pm_light.clone(),
             craft: self.pm_craft.clone(),
             head: self.pm_head.clone(),
+            copies: self.pm_copies.clone(),
             codes: self.pm_codes.clone(),
             paper: Some(self.print_paper),
             paper_w: Some(self.print_pw_mm),
@@ -1188,6 +1194,7 @@ impl App {
             ("光源".to_owned(), self.pm_light.clone()),
             ("印花工艺".to_owned(), self.pm_craft.clone()),
             ("抬头".to_owned(), self.pm_head.clone()),
+            ("份数".to_owned(), self.pm_copies.clone()),
         ]
     }
 
@@ -1337,7 +1344,7 @@ impl App {
         let (pw, ph) = self.sheet_paper_mm();
         let (rx, ry, rw, rh) = self.print_box_region()?;
         let sig = format!(
-            "{}|{}|{}|{}|{}|{:.2}|{:.1}|{:.1}|{}|{}|{}|{}|{}|{}|{}|{:.2}",
+            "{}|{}|{}|{}|{}|{:?}|{:.1}|{:.1}|{}|{}|{}|{}|{}|{}|{}|{}|{}|{:.2}",
             rx,
             ry,
             rw,
@@ -1348,10 +1355,12 @@ impl App {
             self.print_margin_mm,
             self.pm_rows(),
             self.pm_filename,
+            self.pm_factory,
             self.pm_breed,
             self.pm_light,
             self.pm_craft,
             self.pm_head,
+            self.pm_copies,
             self.print_fit,
             scale
         );
@@ -1649,6 +1658,12 @@ impl App {
                                     ui.add_sized(
                                         [165.0, 20.0],
                                         egui::TextEdit::singleline(&mut self.pm_head),
+                                    );
+                                    ui.end_row();
+                                    ui.label("份数");
+                                    ui.add_sized(
+                                        [165.0, 20.0],
+                                        egui::TextEdit::singleline(&mut self.pm_copies),
                                     );
                                     ui.end_row();
                                     ui.label("配色行数");
