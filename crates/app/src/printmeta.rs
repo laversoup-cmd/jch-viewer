@@ -1,7 +1,7 @@
 //! 彩稿打印配置侧车文件：`<稿件名>.jchprint`（UTF-8 JSON，可手改）。
 //!
 //! 和配色侧车 `.jchpal` 同思路，跟着稿件走：稿件挪到哪，配置也跟到哪。
-//! 存的是打印窗口里填过的内容（文件名 / 布种 / 光源 / 印花工艺 / 抬头 /
+//! 存的是打印窗口里填过的内容（文件名 / 印花工厂 / 布种 / 光源 / 印花工艺 / 抬头 /
 //! 每条配色行的色号）以及取景框、纸张设置，下次打开同一稿件自动带出。
 //!
 //! 字段很少且结构固定，这里自带一个极小的 JSON 读写，不额外引依赖。
@@ -15,6 +15,8 @@ pub const EXT: &str = ".jchprint";
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct PrintMeta {
     pub filename: Option<String>,
+    /// 印花工厂（在文件名上面那一栏）。
+    pub factory: String,
     pub breed: String,
     pub light: String,
     pub craft: String,
@@ -70,6 +72,7 @@ pub fn load(jch: &Path) -> Option<PrintMeta> {
     };
     Some(PrintMeta {
         filename: s("filename"),
+        factory: s("factory").unwrap_or_default(),
         breed: s("breed").unwrap_or_default(),
         light: s("light").unwrap_or_default(),
         craft: s("craft").unwrap_or_default(),
@@ -108,6 +111,7 @@ pub fn to_json(m: &PrintMeta) -> String {
         }
         None => s.push_str("  \"filename\": null,\n"),
     }
+    let _ = writeln!(s, "  \"factory\": {},", quote(&m.factory));
     let _ = writeln!(s, "  \"breed\": {},", quote(&m.breed));
     let _ = writeln!(s, "  \"light\": {},", quote(&m.light));
     let _ = writeln!(s, "  \"craft\": {},", quote(&m.craft));
@@ -401,6 +405,7 @@ mod tests {
     fn sample() -> PrintMeta {
         PrintMeta {
             filename: Some("dr261204冬荣小片".into()),
+            factory: "绍兴冬荣印染厂".into(),
             breed: "75D涤纶 氨纶".into(),
             light: "D65".into(),
             craft: "数码直喷".into(),

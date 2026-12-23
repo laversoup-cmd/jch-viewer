@@ -417,6 +417,8 @@ struct App {
     picking_print: bool,
     /// 打印单上的文字信息。
     pm_filename: String,
+    /// 印花工厂（文件名上面那一栏）。
+    pm_factory: String,
     pm_breed: String,
     pm_light: String,
     pm_craft: String,
@@ -519,6 +521,7 @@ impl App {
             print_box: None,
             picking_print: false,
             pm_filename: String::new(),
+            pm_factory: String::new(),
             pm_breed: String::new(),
             pm_light: String::new(),
             pm_craft: String::new(),
@@ -599,6 +602,7 @@ impl App {
                 self.print_box = None;
                 self.pm_codes = vec![String::new(); doc.planes.len()];
                 // 换文件：先回到默认值，避免上一个稿件填的内容串过来
+                self.pm_factory.clear();
                 self.pm_breed.clear();
                 self.pm_light.clear();
                 self.pm_craft.clear();
@@ -636,6 +640,7 @@ impl App {
         if let Some(f) = m.filename {
             self.pm_filename = f;
         }
+        self.pm_factory = m.factory;
         self.pm_breed = m.breed;
         self.pm_light = m.light;
         self.pm_craft = m.craft;
@@ -683,6 +688,7 @@ impl App {
     fn print_meta(&self) -> printmeta::PrintMeta {
         printmeta::PrintMeta {
             filename: Some(self.pm_filename.clone()),
+            factory: self.pm_factory.clone(),
             breed: self.pm_breed.clone(),
             light: self.pm_light.clone(),
             craft: self.pm_craft.clone(),
@@ -1177,6 +1183,7 @@ impl App {
 
     fn sheet_rows(&self) -> Vec<(String, String)> {
         vec![
+            ("印花工厂".to_owned(), self.pm_factory.clone()),
             ("布种".to_owned(), self.pm_breed.clone()),
             ("光源".to_owned(), self.pm_light.clone()),
             ("印花工艺".to_owned(), self.pm_craft.clone()),
@@ -1608,6 +1615,12 @@ impl App {
                                 .num_columns(2)
                                 .spacing([8.0, 4.0])
                                 .show(ui, |ui| {
+                                    ui.label("印花工厂");
+                                    ui.add_sized(
+                                        [165.0, 20.0],
+                                        egui::TextEdit::singleline(&mut self.pm_factory),
+                                    );
+                                    ui.end_row();
                                     ui.label("文件名");
                                     ui.add_sized(
                                         [165.0, 20.0],
@@ -1665,31 +1678,28 @@ impl App {
                             if self.pm_codes.len() < n_rows {
                                 self.pm_codes.resize(n_rows, String::new());
                             }
-                            // 两列排（1-5 / 6-10），高度省一半
+                            // 从上到下编号（1,2,3…），一列竖不下再在右边加新列
+                            let per_col =
+                                (((max_h - 380.0) / 24.0).floor() as i64).clamp(6, 12) as usize;
+                            let n_cols = (n_rows + per_col - 1) / per_col;
                             egui::Grid::new("codes_grid")
-                                .num_columns(4)
+                                .num_columns(n_cols * 2)
                                 .spacing([4.0, 3.0])
                                 .show(ui, |ui| {
-                                    let mut i = 0;
-                                    while i < n_rows {
-                                        ui.label(format!("{}", i + 1));
-                                        ui.add_sized(
-                                            [104.0, 20.0],
-                                            egui::TextEdit::singleline(&mut self.pm_codes[i])
-                                                .hint_text("色号"),
-                                        );
-                                        if i + 1 < n_rows {
-                                            ui.label(format!("{}", i + 2));
+                                    for r in 0..per_col.min(n_rows) {
+                                        for c in 0..n_cols {
+                                            let i = c * per_col + r;
+                                            if i >= n_rows {
+                                                break;
+                                            }
+                                            ui.label(format!("{}", i + 1));
                                             ui.add_sized(
                                                 [104.0, 20.0],
-                                                egui::TextEdit::singleline(
-                                                    &mut self.pm_codes[i + 1],
-                                                )
-                                                .hint_text("色号"),
+                                                egui::TextEdit::singleline(&mut self.pm_codes[i])
+                                                    .hint_text("色号"),
                                             );
                                         }
                                         ui.end_row();
-                                        i += 2;
                                     }
                                 });
                         },

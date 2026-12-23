@@ -125,7 +125,7 @@ pub fn draw_sheet(cv: &mut dyn Canvas, s: &Sheet) -> Result<(), String> {
 
     // 先算两栏各自的结束位置，竖线只画到内容底部
     let lh_l = 10.0f32;
-    let left_end = body_y + s.rows.len().min(4) as f32 * lh_l;
+    let left_end = body_y + s.rows.len().min(5) as f32 * lh_l;
     let n = s.color_rows.max(1);
     let rows_y = body_y + 6.0;
     let avail_h = (bottom - rows_y).max(10.0);
