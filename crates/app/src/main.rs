@@ -8,6 +8,8 @@
 
 use std::path::PathBuf;
 
+mod printmeta;
+
 use eframe::egui;
 use jch::edit::{self, Rect, Snapshot};
 use jch::{Jch, Palette};
@@ -596,6 +598,18 @@ impl App {
                     .unwrap_or_default();
                 self.print_box = None;
                 self.pm_codes = vec![String::new(); doc.planes.len()];
+                // 换文件：先回到默认值，避免上一个稿件填的内容串过来
+                self.pm_breed.clear();
+                self.pm_light.clear();
+                self.pm_craft.clear();
+                self.pm_head.clear();
+                self.print_paper = 1;
+                self.print_pw_mm = 210.0;
+                self.print_ph_mm = 297.0;
+                self.print_margin_mm = 4.0;
+                self.print_fit = true;
+                // 同一稿件上次打印彩稿填过的内容、取景框、纸张：有 `.jchprint` 侧车就带出
+                self.restore_print_meta(doc.planes.len(), h.width, h.height);
                 self.center = egui::vec2(h.width as f32 / 2.0, h.height as f32 / 2.0);
                 self.on = vec![true; doc.planes.len()];
                 self.pyr = pyr;
@@ -606,6 +620,90 @@ impl App {
             Err(e) => {
                 self.status = format!("打开失败：{e}");
             }
+        }
+    }
+
+    /// 读取 `<稿件>.jchprint`：上次打印彩稿填的信息 + 取景框 + 纸张设置。
+    ///
+    /// 侧车跟着稿件走（和 `.jchpal` 一样），换电脑、挪目录后照样带出来。
+    fn restore_print_meta(&mut self, nch: usize, img_w: u32, img_h: u32) {
+        let Some(p) = self.path.as_ref() else {
+            return;
+        };
+        let Some(m) = printmeta::load(p) else {
+            return;
+        };
+        if let Some(f) = m.filename {
+            self.pm_filename = f;
+        }
+        self.pm_breed = m.breed;
+        self.pm_light = m.light;
+        self.pm_craft = m.craft;
+        self.pm_head = m.head;
+        let mut codes = vec![String::new(); nch.max(1)];
+        for (dst, src) in codes.iter_mut().zip(m.codes) {
+            *dst = src;
+        }
+        self.pm_codes = codes;
+        if let Some(k) = m.paper {
+            if k <= 4 {
+                self.print_paper = k;
+            }
+        }
+        if let Some(v) = m.paper_w {
+            if v.is_finite() && (20.0..=2000.0).contains(&v) {
+                self.print_pw_mm = v;
+            }
+        }
+        if let Some(v) = m.paper_h {
+            if v.is_finite() && (20.0..=2000.0).contains(&v) {
+                self.print_ph_mm = v;
+            }
+        }
+        if let Some(v) = m.margin {
+            if v.is_finite() && (0.0..=40.0).contains(&v) {
+                self.print_margin_mm = v;
+            }
+        }
+        if let Some(v) = m.fit {
+            self.print_fit = v;
+        }
+        if let Some(b) = m.print_box {
+            let r = Rect::new(b[0], b[1], b[2].max(0) as u32, b[3].max(0) as u32);
+            // 稿件换过（图变小）框会越界：宁可不带出，也不能拿错位的框去打印
+            if let Some(c) = r.clipped(img_w, img_h) {
+                if c.w == r.w && c.h == r.h {
+                    self.print_box = Some(r);
+                }
+            }
+        }
+    }
+
+    /// 当前打印窗口里的全部设置（用于存盘与判断有没有改动）。
+    fn print_meta(&self) -> printmeta::PrintMeta {
+        printmeta::PrintMeta {
+            filename: Some(self.pm_filename.clone()),
+            breed: self.pm_breed.clone(),
+            light: self.pm_light.clone(),
+            craft: self.pm_craft.clone(),
+            head: self.pm_head.clone(),
+            codes: self.pm_codes.clone(),
+            paper: Some(self.print_paper),
+            paper_w: Some(self.print_pw_mm),
+            paper_h: Some(self.print_ph_mm),
+            margin: Some(self.print_margin_mm),
+            fit: Some(self.print_fit),
+            print_box: self.print_box.map(|r| [r.x, r.y, r.w as i32, r.h as i32]),
+        }
+    }
+
+    /// 把当前打印设置写入 `<稿件>.jchprint`。失败（如目录只读）只在打印窗口提示。
+    fn save_print_meta(&mut self) {
+        let Some(p) = self.path.clone() else {
+            return;
+        };
+        if let Err(e) = printmeta::save(&p, &self.print_meta()) {
+            self.print_msg = format!("打印配置未保存：{e}");
         }
     }
 
@@ -1099,6 +1197,8 @@ impl App {
             return;
         }
         let t0 = std::time::Instant::now();
+        // 先落盘：填过的信息/取景框不依赖这次打印成不成
+        self.save_print_meta();
         let Some((w, h, dib, mm_w, mm_h)) = self.sheet_bitmap() else {
             self.print_msg = "彩色合成失败".to_owned();
             return;
@@ -1399,6 +1499,8 @@ impl App {
         if !self.print_open {
             return;
         }
+        // 进来时拍个快照：窗口里改过任何一项就在结尾落盘
+        let before = self.print_meta();
         let mut open_flag = true;
         let mut go = false;
         let mut repick = false;
@@ -1652,7 +1754,12 @@ impl App {
                     }
                 });
                 ui.label("纸张最终以打印对话框里选的为准；两边不一致会缩放或裁切。");
+                ui.weak("以上内容随稿件保存到同目录的 .jchprint 文件，下次打开自动带出");
             });
+        // 窗口里改过任何一项（文字/色号/纸张/取景框）立刻写入侧车，关窗也不丢
+        if self.print_meta() != before {
+            self.save_print_meta();
+        }
         if repick {
             self.start_pick_print();
             return;
@@ -2284,6 +2391,8 @@ impl App {
                 self.print_open = true;
                 self.status = "打印区已确定".to_owned();
                 self.dirty = true;
+                // 取景框位置也一起记进侧车
+                self.save_print_meta();
             }
             if ui.input(|i| i.key_pressed(egui::Key::Escape)) {
                 self.picking_print = false;
