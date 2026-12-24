@@ -1185,9 +1185,9 @@ impl App {
         Some((w, h, dib, mm_w, mm_h))
     }
 
-    /// 打印 / 预览用的调色板：某套色填了能认出的潘通色号，就用该色替换原色。
+    /// 打印 / 主画布用的调色板：某套色填了能认出的潘通色号，就用该色替换原色。
     ///
-    /// 只影响打印单（花型 + 色块），主画布编辑视图的调色板保持不动。
+    /// 只改显示与打印，不改源文件，也不写回 `self.pal`（基础调色板）。
     fn print_palette(&self) -> Palette {
         let nch = self.doc.as_ref().map(|d| d.planes.len()).unwrap_or(0);
         let mut pal = self.pal.clone();
@@ -1763,11 +1763,15 @@ impl App {
                                                 break;
                                             }
                                             ui.label(format!("{}", i + 1));
-                                            ui.add_sized(
+                                            let resp = ui.add_sized(
                                                 [104.0, 20.0],
                                                 egui::TextEdit::singleline(&mut self.pm_codes[i])
                                                     .hint_text("色号"),
                                             );
+                                            if resp.changed() {
+                                                // 主画布也按色号着色：改了色号要立刻重绘
+                                                self.dirty = true;
+                                            }
                                             match pantone::lookup(&self.pm_codes[i]) {
                                                 Some(rgb) => {
                                                     ui.colored_label(
@@ -2804,7 +2808,8 @@ impl App {
         let x0 = self.center.x - ww / 2.0;
         let y0 = self.center.y - wh / 2.0;
 
-        let img = render_viewport(doc, &self.pyr, &self.on, &self.pal, x0, y0, ww, wh, ow, oh);
+        let pal = self.print_palette();
+        let img = render_viewport(doc, &self.pyr, &self.on, &pal, x0, y0, ww, wh, ow, oh);
         self.tex = Some(ui.ctx().load_texture(
             "viewport",
             img,
