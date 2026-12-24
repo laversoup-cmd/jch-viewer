@@ -1344,7 +1344,7 @@ impl App {
         let (pw, ph) = self.sheet_paper_mm();
         let (rx, ry, rw, rh) = self.print_box_region()?;
         let sig = format!(
-            "{}|{}|{}|{}|{}|{:?}|{:.1}|{:.1}|{}|{}|{}|{}|{}|{}|{}|{}|{}|{:.2}",
+            "{}|{}|{}|{}|{}|{:?}|{:.1}|{:.1}|{}|{}|{}|{}|{}|{}|{}|{}|{}|{:.2}|{}",
             rx,
             ry,
             rw,
@@ -1362,7 +1362,8 @@ impl App {
             self.pm_head,
             self.pm_copies,
             self.print_fit,
-            scale
+            scale,
+            self.pm_codes.join("\u{1f}")
         );
         if let Some((s, tex)) = &self.print_prev {
             if *s == sig {
@@ -1421,7 +1422,10 @@ impl App {
         let Some((rx, ry, rw, rh)) = self.print_box_region() else {
             return false;
         };
-        let sig = format!("{rx}|{ry}|{rw}|{rh}|{mm_w:.2}|{mm_h:.2}");
+        let sig = format!(
+            "{rx}|{ry}|{rw}|{rh}|{mm_w:.2}|{mm_h:.2}|{}",
+            printmeta::to_json(&self.print_meta())
+        );
         if let Some((s, _)) = &self.print_prev_img {
             if *s == sig && self.print_prev_meta.is_some() {
                 return true;

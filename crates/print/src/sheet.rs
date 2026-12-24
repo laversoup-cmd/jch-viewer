@@ -31,14 +31,6 @@ pub struct Sheet<'a> {
     pub color_rows: usize,
 }
 
-/// 圆网定位三角（空心，内部一个小圆）。
-fn reg_triangle(cv: &mut dyn Canvas, x: i32, y: i32, size: i32, c: (u8, u8, u8), w: i32) {
-    let pts = [(x + size / 2, y), (x + size, y + size), (x, y + size)];
-    cv.polygon(&pts, c, w);
-    let r = size / 5;
-    cv.ellipse(x + size / 2 - r, y + size / 2 - r, r * 2, r * 2, c, w);
-}
-
 /// 向上箭头（印花方向）。
 fn arrow_up(cv: &mut dyn Canvas, x: i32, y_top: i32, y_bottom: i32, c: (u8, u8, u8), w: i32) {
     cv.line(x, y_bottom, x, y_top, c, w);
@@ -66,14 +58,14 @@ pub fn draw_sheet(cv: &mut dyn Canvas, s: &Sheet) -> Result<(), String> {
     let ink = INK;
     let w_thin = u(0.18).max(1);
 
-    reg_triangle(cv, u(left), u(hy + 1.2), u(6.4), ink, w_thin);
-    arrow_up(cv, u(left + 9.6), u(hy + 1.2), u(hy + 7.6), ink, w_thin);
-    cv.text("圆网", u(left + 12.0), u(hy + 2.2), u(4.6), true);
+    // 印花方向箭头 + 圆网（不再画定位三角）
+    arrow_up(cv, u(left + 2.0), u(hy + 1.2), u(hy + 7.6), ink, w_thin);
+    cv.text("圆网", u(left + 4.6), u(hy + 2.2), u(4.6), true);
 
     // 色块：至少 12 格（4 套色时后面留空，方便现场补色号）
     let chip_n = s.chips.len().max(12).min(14);
     let chip_w = 6.0;
-    let chip_x0 = left + 24.0;
+    let chip_x0 = left + 16.0;
     let chip_h = 6.4;
     for i in 0..chip_n {
         let x = chip_x0 + i as f32 * chip_w;
@@ -102,7 +94,7 @@ pub fn draw_sheet(cv: &mut dyn Canvas, s: &Sheet) -> Result<(), String> {
     }
 
     // 文件名（右对齐，过长就缩字号）
-    let tail = 8.0; // 右侧定位三角占位
+    let tail = 0.8; // 右侧留一点边距（定位三角已去掉）
     let fname = format!("文件名：{}", s.filename);
     let mut fsz = 4.8f32;
     let avail = (right - tail - (chip_x0 + chip_n as f32 * chip_w) - 2.0).max(20.0);
@@ -111,7 +103,6 @@ pub fn draw_sheet(cv: &mut dyn Canvas, s: &Sheet) -> Result<(), String> {
     }
     let fw = cv.text_width(&fname, u(fsz), false);
     cv.text(&fname, u(right - tail) - fw, u(hy + 2.2), u(fsz), false);
-    reg_triangle(cv, u(right - 6.4), u(hy + 1.2), u(6.4), ink, w_thin);
 
     // 表头下的横线
     let y_line = u(hy + hh + 0.6);
