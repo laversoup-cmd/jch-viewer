@@ -2,7 +2,7 @@
 //!
 //! 和配色侧车 `.jchpal` 同思路，跟着稿件走：稿件挪到哪，配置也跟到哪。
 //! 存的是打印窗口里填过的内容（文件名 / 印花工厂 / 布种 / 光源 / 印花工艺 / 抬头 /
-//! 份数 / 每条配色行的色号）以及取景框、纸张设置，下次打开同一稿件自动带出。
+//! 份数 / 工厂花号 / 每条配色行的色号）以及取景框、纸张设置，下次打开同一稿件自动带出。
 //!
 //! 字段很少且结构固定，这里自带一个极小的 JSON 读写，不额外引依赖。
 
@@ -23,6 +23,8 @@ pub struct PrintMeta {
     pub head: String,
     /// 份数（抬头下面那一栏）。
     pub copies: String,
+    /// 工厂花号（份数下面那一栏）。
+    pub style_no: String,
     pub codes: Vec<String>,
     pub paper: Option<usize>,
     pub paper_w: Option<f32>,
@@ -80,6 +82,7 @@ pub fn load(jch: &Path) -> Option<PrintMeta> {
         craft: s("craft").unwrap_or_default(),
         head: s("head").unwrap_or_default(),
         copies: s("copies").unwrap_or_default(),
+        style_no: s("style_no").unwrap_or_default(),
         codes,
         paper: n("paper").filter(|x| *x >= 0.0).map(|x| x as usize),
         paper_w: n("paper_w").map(|x| x as f32),
@@ -120,6 +123,7 @@ pub fn to_json(m: &PrintMeta) -> String {
     let _ = writeln!(s, "  \"craft\": {},", quote(&m.craft));
     let _ = writeln!(s, "  \"head\": {},", quote(&m.head));
     let _ = writeln!(s, "  \"copies\": {},", quote(&m.copies));
+    let _ = writeln!(s, "  \"style_no\": {},", quote(&m.style_no));
     let codes: Vec<String> = m.codes.iter().map(|c| quote(c)).collect();
     let _ = writeln!(s, "  \"codes\": [{}],", codes.join(", "));
     let _ = writeln!(s, "  \"paper\": {},", opt_num(m.paper.map(|x| x as f64)));
@@ -415,6 +419,7 @@ mod tests {
             craft: "数码直喷".into(),
             head: "绍兴冬荣纺织品有限公司".into(),
             copies: "2".into(),
+            style_no: "DR-261204-1".into(),
             codes: vec![
                 "PANTONE 19-4052 TCX".into(),
                 String::new(),

@@ -8,6 +8,7 @@
 
 use std::path::PathBuf;
 
+mod pantone;
 mod printmeta;
 
 use eframe::egui;
@@ -425,6 +426,8 @@ struct App {
     pm_head: String,
     /// 份数（抬头下面那一栏）。
     pm_copies: String,
+    /// 工厂花号（份数下面那一栏）。
+    pm_style_no: String,
     /// 每套色的色号（按配色行顺序），印在「配色 N：」后面。
     pm_codes: Vec<String>,
     /// 打印单缩略预览（签名, 纹理）：设置一变就重画。仅 Windows 用 GDI 位图预览。
@@ -529,6 +532,7 @@ impl App {
             pm_craft: String::new(),
             pm_head: String::new(),
             pm_copies: String::new(),
+            pm_style_no: String::new(),
             pm_codes: Vec::new(),
             #[cfg(windows)]
             print_prev: None,
@@ -611,6 +615,7 @@ impl App {
                 self.pm_craft.clear();
                 self.pm_head.clear();
                 self.pm_copies.clear();
+                self.pm_style_no.clear();
                 self.print_paper = 1;
                 self.print_pw_mm = 210.0;
                 self.print_ph_mm = 297.0;
@@ -650,6 +655,7 @@ impl App {
         self.pm_craft = m.craft;
         self.pm_head = m.head;
         self.pm_copies = m.copies;
+        self.pm_style_no = m.style_no;
         let mut codes = vec![String::new(); nch.max(1)];
         for (dst, src) in codes.iter_mut().zip(m.codes) {
             *dst = src;
@@ -699,6 +705,7 @@ impl App {
             craft: self.pm_craft.clone(),
             head: self.pm_head.clone(),
             copies: self.pm_copies.clone(),
+            style_no: self.pm_style_no.clone(),
             codes: self.pm_codes.clone(),
             paper: Some(self.print_paper),
             paper_w: Some(self.print_pw_mm),
@@ -1065,6 +1072,7 @@ impl App {
     /// 把指定区域叠印成 24 位 DIB（走 `jch::render`，与命令行自检共用一套算法）。
     fn compose_dib_scaled(
         &self,
+        pal: &Palette,
         rx: u32,
         ry: u32,
         rw: u32,
@@ -1074,7 +1082,7 @@ impl App {
     ) -> Option<(u32, u32, Vec<u8>)> {
         let doc = self.doc.as_ref()?;
         Some(jch::render::composite_dib(
-            doc, &self.pal, rx, ry, rw, rh, out_w, out_h,
+            doc, pal, rx, ry, rw, rh, out_w, out_h,
         ))
     }
 
@@ -1146,7 +1154,7 @@ impl App {
         let (pw, ph) = self.sheet_paper_mm();
         let m = self.print_margin_mm;
         let avail_w = (pw - 2.0 * m).max(5.0);
-        let reserved = 16.0 + (self.pm_rows() as f32 * 7.0).max(60.0);
+        let reserved = 16.0 + (self.pm_rows() as f32 * 7.0).max(70.0);
         let avail_h = (ph - 2.0 * m - reserved).max(20.0);
         let fit = (avail_w / mm_w).min(avail_h / mm_h);
         let scale = if self.print_fit { fit.min(1.0) } else { 1.0 };
@@ -1172,19 +1180,52 @@ impl App {
         let out_w = ((mm_w / 25.4 * 300.0).round() as u32).clamp(1, rw.max(1));
         let out_h = ((mm_h / 25.4 * 300.0).round() as u32).clamp(1, rh.max(1));
         let _ = dpi;
-        let (w, h, dib) = self.compose_dib_scaled(rx, ry, rw, rh, out_w, out_h)?;
+        let pal = self.print_palette();
+        let (w, h, dib) = self.compose_dib_scaled(&pal, rx, ry, rw, rh, out_w, out_h)?;
         Some((w, h, dib, mm_w, mm_h))
     }
 
-    /// 色块（按第 1..N 套顺序）。
+    /// 打印 / 预览用的调色板：某套色填了能认出的潘通色号，就用该色替换原色。
+    ///
+    /// 只影响打印单（花型 + 色块），主画布编辑视图的调色板保持不动。
+    fn print_palette(&self) -> Palette {
+        let nch = self.doc.as_ref().map(|d| d.planes.len()).unwrap_or(0);
+        let mut pal = self.pal.clone();
+        for p in 1..=nch {
+            let Some(code) = self.pm_codes.get(p - 1) else {
+                continue;
+            };
+            let Some(rgb) = pantone::lookup(code) else {
+                continue;
+            };
+            let ch = jch::channel_of(p, nch);
+            if ch < pal.colors.len() {
+                pal.colors[ch] = rgb;
+            }
+        }
+        pal
+    }
+
+    /// 色块（按第 1..N 套顺序）：填了潘通色号就是色号对应的颜色。
     fn sheet_chips(&self) -> Vec<(u8, u8, u8)> {
         let nch = self.doc.as_ref().map(|d| d.planes.len()).unwrap_or(0);
+        let pal = self.print_palette();
         (1..=nch)
             .map(|p| {
-                let c = self.pal.color(jch::channel_of(p, nch));
+                let c = pal.color(jch::channel_of(p, nch));
                 (c[0], c[1], c[2])
             })
             .collect()
+    }
+
+    /// 预览缓存签名里的颜色指纹（色块解析后的 RGB）。
+    fn chips_sig(&self) -> String {
+        let chips = self.sheet_chips();
+        let mut out = String::with_capacity(chips.len() * 6);
+        for c in &chips {
+            out.push_str(&format!("{:02x}{:02x}{:02x}", c.0, c.1, c.2));
+        }
+        out
     }
 
     fn sheet_rows(&self) -> Vec<(String, String)> {
@@ -1195,6 +1236,7 @@ impl App {
             ("印花工艺".to_owned(), self.pm_craft.clone()),
             ("抬头".to_owned(), self.pm_head.clone()),
             ("份数".to_owned(), self.pm_copies.clone()),
+            ("工厂花号".to_owned(), self.pm_style_no.clone()),
         ]
     }
 
@@ -1344,7 +1386,7 @@ impl App {
         let (pw, ph) = self.sheet_paper_mm();
         let (rx, ry, rw, rh) = self.print_box_region()?;
         let sig = format!(
-            "{}|{}|{}|{}|{}|{:?}|{:.1}|{:.1}|{}|{}|{}|{}|{}|{}|{}|{}|{}|{:.2}|{}",
+            "{}|{}|{}|{}|{}|{:.1}|{:.1}|{:.1}|{}|{}|{}|{}|{}|{}|{}|{}|{}|{}|{:.2}|{}|{}",
             rx,
             ry,
             rw,
@@ -1361,9 +1403,11 @@ impl App {
             self.pm_craft,
             self.pm_head,
             self.pm_copies,
+            self.pm_style_no,
             self.print_fit,
             scale,
-            self.pm_codes.join("\u{1f}")
+            self.pm_codes.join("\u{1f}"),
+            self.chips_sig()
         );
         if let Some((s, tex)) = &self.print_prev {
             if *s == sig {
@@ -1423,8 +1467,9 @@ impl App {
             return false;
         };
         let sig = format!(
-            "{rx}|{ry}|{rw}|{rh}|{mm_w:.2}|{mm_h:.2}|{}",
-            printmeta::to_json(&self.print_meta())
+            "{rx}|{ry}|{rw}|{rh}|{mm_w:.2}|{mm_h:.2}|{}|{}",
+            printmeta::to_json(&self.print_meta()),
+            self.chips_sig()
         );
         if let Some((s, _)) = &self.print_prev_img {
             if *s == sig && self.print_prev_meta.is_some() {
@@ -1670,6 +1715,12 @@ impl App {
                                         egui::TextEdit::singleline(&mut self.pm_copies),
                                     );
                                     ui.end_row();
+                                    ui.label("工厂花号");
+                                    ui.add_sized(
+                                        [165.0, 20.0],
+                                        egui::TextEdit::singleline(&mut self.pm_style_no),
+                                    );
+                                    ui.end_row();
                                     ui.label("配色行数");
                                     ui.weak(format!(
                                         "{}（按稿件套色数）",
@@ -1692,7 +1743,7 @@ impl App {
                                 }
                             }
                             ui.separator();
-                            ui.weak("每套色色号（印在配色行后面）");
+                            ui.weak("每套色色号（印在配色行后面；填潘通色号后花型与色块按该色打印）");
                             let n_rows = self.pm_rows();
                             if self.pm_codes.len() < n_rows {
                                 self.pm_codes.resize(n_rows, String::new());
@@ -1702,7 +1753,7 @@ impl App {
                                 (((max_h - 380.0) / 24.0).floor() as i64).clamp(6, 12) as usize;
                             let n_cols = (n_rows + per_col - 1) / per_col;
                             egui::Grid::new("codes_grid")
-                                .num_columns(n_cols * 2)
+                                .num_columns(n_cols * 3)
                                 .spacing([4.0, 3.0])
                                 .show(ui, |ui| {
                                     for r in 0..per_col.min(n_rows) {
@@ -1717,6 +1768,21 @@ impl App {
                                                 egui::TextEdit::singleline(&mut self.pm_codes[i])
                                                     .hint_text("色号"),
                                             );
+                                            match pantone::lookup(&self.pm_codes[i]) {
+                                                Some(rgb) => {
+                                                    ui.colored_label(
+                                                        egui::Color32::from_rgb(
+                                                            rgb[0], rgb[1], rgb[2],
+                                                        ),
+                                                        "■",
+                                                    )
+                                                    .on_hover_text("已认出该潘通色号，打印按此色");
+                                                }
+                                                None => {
+                                                    ui.weak("·")
+                                                        .on_hover_text("未识别（按原调色板颜色）");
+                                                }
+                                            }
                                         }
                                         ui.end_row();
                                     }
